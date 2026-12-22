@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PvZ Fusion — Генератор расстановок</title>
+  <style>
+    :root {
+      --bg: #0f1512;
+      --panel: #18221d;
+      --card: #213028;
+      --border: #2f4539;
+      --text: #eef6f0;
+      --muted: #9eb3a6;
+      --accent: #4ade80;
+      --accent-2: #38bdf8;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+    select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: #1f5134; border-color: var(--accent); }
+    .badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.12);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      font-size: 12px;
+      color: #bbf7d0;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .plant-btn {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 3px;
+      overflow-wrap: anywhere;
+    }
+    .plant-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .plant-name { font-size: 12px; font-weight: 700; line-height: 1.25; }
+    .plant-meta { font-size: 11px; color: var(--muted); }
+    .grid-wrap { overflow-x: auto; }
+    .grid {
+      display: grid;
+      gap: 4px;
+      min-width: 680px;
+    }
+    .cell {
+      min-height: 76px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: #2b5332;
+      padding: 5px;
+      font-size: 11px;
+      line-height: 1.2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    .cell.water { background: #1d4b6e; }
+    .cell.roof { background: #5a4336; }
+    .cell .cost { color: var(--warn); font-weight: 700; }
+    .inspector {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+    .inspector h3 { margin: 0 0 6px; font-size: 15px; color: var(--accent); }
+    .list { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: #dce9e0; }
+    .sum { margin-top: 10px; font-size: 13px; color: var(--warn); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>PvZ Fusion — Генератор расстановок</h1>
+      <p class="sub">Фанатский планировщик: полные названия растений, выбор версии, режима и ветки Одиссеи.</p>
+      <div class="controls">
+        <label>Версия мода
+          <select id="versionSelect">
+            <option value="4.2">4.2 (актуальная, баланс Odyssey)</option>
+            <option value="4.1">4.1 (промежуточная)</option>
+            <option value="4.0">4.0 (базовый релиз ветки 4.x)</option>
+          </select>
+        </label>
+        <label>Режим
+          <select id="modeSelect">
+            <option value="odyssey">Одиссея (Odyssey)</option>
+            <option value="adventure">Приключение</option>
+          </select>
+        </label>
+        <label>Уровень / ветка
+          <select id="stageSelect"></select>
+        </label>
+        <label>Действия
+          <div style="display:flex;gap:8px;">
+            <button class="primary" id="applyPresetBtn" type="button">Автосхема</button>
+            <button id="clearBtn" type="button">Очистить</button>
+          </div>
+        </label>
+      </div>
+      <div class="badge" id="versionNote"></div>
+    </div>
+
+    <div class="layout">
+      <div class="panel">
+        <div class="palette" id="palette"></div>
+        <div class="grid-wrap">
+          <div class="grid" id="grid"></div>
+        </div>
+        <div class="sum" id="sunTotal"></div>
+      </div>
+
+      <div class="panel">
+        <div class="inspector" id="inspector">
+          <h3>Инспектор растения</h3>
+          <div class="sub">Нажмите на растение в палитре или на клетке сетки, чтобы увидеть полное название и описание.</div>
+        </div>
+        <strong>Подсказки по уровню</strong>
+        <ul class="list" id="tips"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PLANTS = {
+      eraser: { id: "eraser", name: "Ластик", sun: 0, desc: "Очищает выбранную клетку сетки." },
+      sun_fusion: { id: "sun_fusion", name: "Солнечный гибрид (Экономика)", sun: 100, desc: "Базовая экономика для разгона слияний в начале волны." },
+      quetzal_blover: {
+        id: "quetzal_blover",
+        name: "Quetzalcoatl Blover (998)",
+        sun: 200,
+        desc: "Призывает ураганы и создаёт потомков Blover для ослабления воздушных зомби. Условие: Odyssey Mode; цель — текущая и соседние линии впереди."
+      },
+      fallout_blover: {
+        id: "fallout_blover",
+        name: "Fallout Blover (1275)",
+        sun: 150,
+        desc: "Держится 10 сек и каждую секунду наносит 180 урона Cremator всем зомби на поле (ещё больше — по облучённым целям)."
+      },
+      front_wall: { id: "front_wall", name: "Фронтовая стена-гибрид", sun: 125, desc: "Прикрывает 7–8 столбцы от прорывов и тарана." },
+      dps_lane: { id: "dps_lane", name: "Ударный фьюжн-стрелок", sun: 275, desc: "Основной урон по линии и броне." }
+    };
+
+    const STAGES = {
+      odyssey: [
+        {
+          id: "ody_survival_6",
+          name: "Одиссея: Выживание (6 рядов / Бассейн)",
+          rows: 6, cols: 9, waterRows: [2, 3], roof: false,
+          preset: {
+            "0,0": "sun_fusion", "1,0": "sun_fusion", "2,0": "sun_fusion", "3,0": "sun_fusion", "4,0": "sun_fusion", "5,0": "sun_fusion",
+            "0,2": "dps_lane", "1,2": "dps_lane", "2,2": "dps_lane", "3,2": "dps_lane", "4,2": "dps_lane", "5,2": "dps_lane",
+            "1,3": "quetzal_blover", "4,3": "quetzal_blover",
+            "0,6": "front_wall", "1,6": "front_wall", "2,6": "front_wall", "3,6": "front_wall", "4,6": "front_wall", "5,6": "front_wall"
+          },
+          tips: [
+            "Quetzalcoatl Blover (998) ставь на 2-й и 5-й ряды в 4-й колонке — перекрывает воздух по всем линиям.",
+            "Fallout Blover (1275) держи в запасе для массовых волн и облучённых целей (10 сек, 180 урона/сек)."
+          ]
+        },
+        {
+          id: "ody_purgatory",
+          name: "Одиссея: Чистилище / Хардкор",
+          rows: 5, cols: 9, waterRows: [], roof: false,
+          preset: {
+            "0,0": "sun_fusion", "1,0": "sun_fusion", "2,0": "sun_fusion", "3,0": "sun_fusion", "4,0": "sun_fusion",
+            "0,2": "dps_lane", "1,2": "quetzal_blover", "2,2": "dps_lane", "3,2": "quetzal_blover", "4,2": "dps_lane",
+            "0,6": "front_wall", "1,6": "front_wall", "2,6": "front_wall", "3,6": "front_wall", "4,6": "front_wall"
+          },
+          tips: [
+            "На хардкоре не трать всё солнце сразу — оставь запас под экстренный Fallout Blover (1275)."
+          ]
+        }
+      ],
+      adventure: [
+        {
+          id: "adv_roof_5_5",
+          name: "Приключение: Крыша 5-5",
+          rows: 5, cols: 9, waterRows: [], roof: true,
+          preset: {
+            "0,0": "sun_fusion", "1,0": "sun_fusion", "2,0": "sun_fusion", "3,0": "sun_fusion", "4,0": "sun_fusion",
+            "0,3": "dps_lane", "1,3": "dps_lane", "2,3": "dps_lane", "3,3": "dps_lane", "4,3": "dps_lane",
+            "2,6": "front_wall"
+          },
+          tips: ["На крыше держи плотную линию урона и прикрывай центр."]
+        }
+      ]
+    };
+
+    const VERSION_NOTES = {
+      "4.2": "Версия 4.2: актуальный пресет с Quetzalcoatl Blover (998) и Fallout Blover (1275) для Odyssey.",
+      "4.1": "Версия 4.1: проверь доступность отдельных гибридов в твоём альманахе Fusions.",
+      "4.0": "Версия 4.0: базовая раскладка без поздних правок баланса 4.2."
+    };
+
+    let selectedPlant = "quetzal_blover";
+    let board = {};
+
+    const versionSelect = document.getElementById("versionSelect");
+    const modeSelect = document.getElementById("modeSelect");
+    const stageSelect = document.getElementById("stageSelect");
+    const versionNote = document.getElementById("versionNote");
+    const paletteEl = document.getElementById("palette");
+    const gridEl = document.getElementById("grid");
+    const inspectorEl = document.getElementById("inspector");
+    const tipsEl = document.getElementById("tips");
+    const sunTotalEl = document.getElementById("sunTotal");
+
+    function currentStage() {
+      const list = STAGES[modeSelect.value];
+      return list.find(s => s.id === stageSelect.value) || list[0];
+    }
+
+    function renderInspector(plant) {
+      inspectorEl.innerHTML = `<h3>${plant.name}</h3><div class="plant-meta">Стоимость: ${plant.sun} ☀️</div><p class="sub" style="margin-top:6px;">${plant.desc}</p>`;
+    }
+
+    function populateStages() {
+      const list = STAGES[modeSelect.value];
+      stageSelect.innerHTML = list.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+    }
+
+    function applyPreset() {
+      const st = currentStage();
+      board = { ...st.preset };
+      tipsEl.innerHTML = st.tips.map(t => `<li>${t}</li>`).join("");
+      renderGrid();
+    }
+
+    function renderPalette() {
+      paletteEl.innerHTML = Object.values(PLANTS).map(p => `
+        <button type="button" class="plant-btn ${p.id === selectedPlant ? "active" : ""}" data-id="${p.id}">
+          <span class="plant-name">${p.name}</span>
+          <span class="plant-meta">${p.sun} ☀️</span>
+        </button>
+      `).join("");
+
+      paletteEl.querySelectorAll(".plant-btn").forEach(btn => {
+        btn.onclick = () => {
+          selectedPlant = btn.dataset.id;
+          renderPalette();
+          renderInspector(PLANTS[selectedPlant]);
+        };
+      });
+    }
+
+    function renderGrid() {
+      const st = currentStage();
+      gridEl.style.gridTemplateColumns = `repeat(${st.cols}, minmax(70px, 1fr))`;
+      let totalSun = 0;
+      let html = "";
+      for (let r = 0; r < st.rows; r++) {
+        for (let c = 0; c < st.cols; c++) {
+          const key = `${r},${c}`;
+          const pid = board[key];
+          const plant = pid ? PLANTS[pid] : null;
+          if (plant) totalSun += plant.sun;
+          const extraClass = st.waterRows.includes(r) ? "water" : (st.roof ? "roof" : "");
+          html += `
+            <div class="cell ${extraClass}" data-key="${key}">
+              <span>${plant ? plant.name : ""}</span>
+              <span class="cost">${plant && plant.sun ? plant.sun + " ☀️" : ""}</span>
+            </div>
+          `;
+        }
+      }
+      gridEl.innerHTML = html;
+      sunTotalEl.textContent = `Суммарная стоимость на поле: ${totalSun} ☀️`;
+
+      gridEl.querySelectorAll(".cell").forEach(cell => {
+        cell.onclick = () => {
+          const key = cell.dataset.key;
+          if (selectedPlant === "eraser") delete board[key];
+          else board[key] = selectedPlant;
+          if (board[key]) renderInspector(PLANTS[board[key]]);
+          renderGrid();
+        };
+      });
+    }
+
+    versionSelect.onchange = () => { versionNote.textContent = VERSION_NOTES[versionSelect.value]; };
+    modeSelect.onchange = () => { populateStages(); applyPreset(); };
+    stageSelect.onchange = applyPreset;
+    document.getElementById("applyPresetBtn").onclick = applyPreset;
+    document.getElementById("clearBtn").onclick = () => { board = {}; renderGrid(); };
+
+    versionNote.textContent = VERSION_NOTES[versionSelect.value];
+    populateStages();
+    renderPalette();
+    renderInspector(PLANTS[selectedPlant]);
+    applyPreset();
+  </script>
+</body>
+</html>
